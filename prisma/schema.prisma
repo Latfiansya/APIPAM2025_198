@@ -1,0 +1,251 @@
+// Prisma Schema for Takreeb Backend
+// Phase 1: Auth, Users, Materials, Admin Stats
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// =====================
+// USERS TABLE
+// =====================
+model User {
+  id            Int       @id @default(autoincrement())
+  name          String    @db.VarChar(100)
+  email         String    @unique @db.VarChar(255)
+  password      String    @db.VarChar(255)
+  role          Role      @default(User)
+  avatarUrl     String?   @map("avatar_url") @db.VarChar(500)
+  xpTotal       Int       @default(0) @map("xp_total")
+  level         Int       @default(1)
+  streakDays    Int       @default(0) @map("streak_days")
+  lastActiveDate DateTime? @map("last_active_date") @db.Date
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  // Relations for Phase 2 & 3
+  progress      UserProgress[]
+  lessonProgress UserLessonProgress[]
+  badges        UserBadge[]
+  posts         CommunityPost[]
+  comments      PostComment[]
+  likes         PostLike[]
+
+  @@map("users")
+}
+
+enum Role {
+  Admin
+  User
+}
+
+// =====================
+// MATERIALS TABLE
+// =====================
+model Material {
+  id            Int       @id @default(autoincrement())
+  title         String    @db.VarChar(255)
+  category      Category
+  arabicContent String?   @map("arabic_content") @db.Text
+  translation   String?   @db.Text
+  example       String?   @db.Text
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  // Relations
+  lessons       Lesson[]
+  progress      UserProgress[]
+
+  @@map("materials")
+}
+
+enum Category {
+  Nahwu
+  Shorof
+  Vocabulary
+  Quranic
+}
+
+// =====================
+// LESSONS TABLE (Sub-bagian Materials)
+// =====================
+model Lesson {
+  id                Int       @id @default(autoincrement())
+  materialId        Int       @map("material_id")
+  arabicTitle       String?   @map("arabic_title") @db.VarChar(100)
+  title             String    @db.VarChar(255)
+  description       String?   @db.Text
+  contentArabic     String?   @map("content_arabic") @db.Text
+  contentTranslation String?  @map("content_translation") @db.Text
+  lessonOrder       Int       @default(0) @map("lesson_order")
+  xpReward          Int       @default(10) @map("xp_reward")
+  createdAt         DateTime  @default(now()) @map("created_at")
+
+  // Relations
+  material          Material  @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  userProgress      UserLessonProgress[]
+
+  @@map("lessons")
+}
+
+// =====================
+// USER PROGRESS (per Material)
+// =====================
+model UserProgress {
+  id                  Int       @id @default(autoincrement())
+  userId              Int       @map("user_id")
+  materialId          Int       @map("material_id")
+  progressPercentage  Decimal   @default(0.00) @map("progress_percentage") @db.Decimal(5, 2)
+  lastLessonId        Int?      @map("last_lesson_id")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+
+  // Relations
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  material            Material  @relation(fields: [materialId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, materialId])
+  @@map("user_progress")
+}
+
+// =====================
+// USER LESSON PROGRESS
+// =====================
+model UserLessonProgress {
+  id          Int           @id @default(autoincrement())
+  userId      Int           @map("user_id")
+  lessonId    Int           @map("lesson_id")
+  status      LessonStatus  @default(locked)
+  completedAt DateTime?     @map("completed_at")
+
+  // Relations
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson      Lesson        @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lessonId])
+  @@map("user_lesson_progress")
+}
+
+enum LessonStatus {
+  locked
+  in_progress
+  completed
+}
+
+// =====================
+// BADGES
+// =====================
+model Badge {
+  id               Int       @id @default(autoincrement())
+  name             String    @db.VarChar(100)
+  description      String?   @db.VarChar(255)
+  iconName         String?   @map("icon_name") @db.VarChar(50)
+  color            String?   @db.VarChar(20)
+  requirementType  String?   @map("requirement_type") @db.VarChar(50)
+  requirementValue Int?      @map("requirement_value")
+
+  // Relations
+  users            UserBadge[]
+
+  @@map("badges")
+}
+
+// =====================
+// USER BADGES
+// =====================
+model UserBadge {
+  id        Int       @id @default(autoincrement())
+  userId    Int       @map("user_id")
+  badgeId   Int       @map("badge_id")
+  earnedAt  DateTime  @default(now()) @map("earned_at")
+
+  // Relations
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  badge     Badge     @relation(fields: [badgeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, badgeId])
+  @@map("user_badges")
+}
+
+// =====================
+// VOCABULARY
+// =====================
+model Vocabulary {
+  id                  Int       @id @default(autoincrement())
+  arabic              String    @db.VarChar(100)
+  latin               String?   @db.VarChar(100)
+  meaning             String    @db.VarChar(255)
+  exampleArabic       String?   @map("example_arabic") @db.Text
+  exampleTranslation  String?   @map("example_translation") @db.Text
+  category            String?   @db.VarChar(50)
+  isWordOfDay         Boolean   @default(false) @map("is_word_of_day")
+  wordOfDayDate       DateTime? @map("word_of_day_date") @db.Date
+  createdAt           DateTime  @default(now()) @map("created_at")
+
+  @@map("vocabulary")
+}
+
+// =====================
+// COMMUNITY POSTS
+// =====================
+model CommunityPost {
+  id            Int             @id @default(autoincrement())
+  userId        Int             @map("user_id")
+  content       String          @db.Text
+  arabicText    String?         @map("arabic_text") @db.Text
+  category      PostCategory    @default(General)
+  likesCount    Int             @default(0) @map("likes_count")
+  commentsCount Int             @default(0) @map("comments_count")
+  createdAt     DateTime        @default(now()) @map("created_at")
+
+  // Relations
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  comments      PostComment[]
+  likes         PostLike[]
+
+  @@map("community_posts")
+}
+
+enum PostCategory {
+  Grammar
+  Vocabulary
+  Pronunciation
+  General
+}
+
+// =====================
+// POST COMMENTS
+// =====================
+model PostComment {
+  id        Int           @id @default(autoincrement())
+  postId    Int           @map("post_id")
+  userId    Int           @map("user_id")
+  content   String        @db.Text
+  createdAt DateTime      @default(now()) @map("created_at")
+
+  // Relations
+  post      CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("post_comments")
+}
+
+// =====================
+// POST LIKES
+// =====================
+model PostLike {
+  id        Int           @id @default(autoincrement())
+  postId    Int           @map("post_id")
+  userId    Int           @map("user_id")
+  createdAt DateTime      @default(now()) @map("created_at")
+
+  // Relations
+  post      CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+  @@map("post_likes")
+}

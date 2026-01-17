@@ -1,0 +1,25 @@
+import dotenv from 'dotenv';
+
+dotenv.config();
+
+export const env = {
+    // Server
+    PORT: parseInt(process.env.PORT || '3000', 10),
+    NODE_ENV: process.env.NODE_ENV || 'development',
+
+    // Database
+    DATABASE_URL: process.env.DATABASE_URL || '',
+
+    // JWT
+    JWT_SECRET: process.env.JWT_SECRET || 'default-secret-change-in-production',
+    JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '7d',
+};
+
+// Validate required environment variables
+const requiredEnvVars = ['DATABASE_URL', 'JWT_SECRET'];
+
+for (const envVar of requiredEnvVars) {
+    if (!process.env[envVar]) {
+        console.warn(`⚠️ Warning: ${envVar} is not set in environment variables`);
+    }
+}
